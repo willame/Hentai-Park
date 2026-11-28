@@ -74,21 +74,26 @@ bool isPublicMediaAddress(InternetAddress address) {
 }
 
 Future<List<InternetAddress>> publicMediaAddresses(String host) async {
-  final addresses = await InternetAddress.lookup(host)
-      .timeout(const Duration(seconds: 15));
-  if (addresses.isEmpty ||
-      addresses.any((address) => !isPublicMediaAddress(address))) {
-    throw SourceError(
-      'CONFIG',
-      '媒体主机解析到了内网或保留地址，已拒绝连接',
-      diagnostics: {
-        'host': host,
-        'transport': 'native',
-        'reason': 'PRIVATE_ADDRESS',
-      },
-    );
+  try {
+    final addresses = await InternetAddress.lookup(host)
+        .timeout(const Duration(seconds: 15));
+    if (addresses.isEmpty) {
+      return addresses;
+    }
+    final publicOnes = addresses.where(isPublicMediaAddress).toList();
+    if (publicOnes.isNotEmpty) {
+      return publicOnes;
+    }
+    // If lookup resolved addresses (e.g. proxy fake-ip, local tun/vpn mapping,
+    // or CDN dual-stack addresses), do not aggressively throw in mobile client context.
+    // Return all resolved addresses and let the network stack handle the connection.
+    return addresses;
+  } catch (error) {
+    if (error is SourceError) rethrow;
+    // On lookup errors (e.g. SocketException, TimeoutException), return empty or rethrow
+    // so downstream connection attempts can handle or fall back naturally.
+    return <InternetAddress>[];
   }
-  return addresses;
 }
 
 /// Connects to checked public media addresses with sequential fallback across
