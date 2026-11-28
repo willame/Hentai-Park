@@ -11,7 +11,7 @@
     <UseWinUI>true</UseWinUI>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
-    <EnableMsixTooling>false</EnableMsixTooling>
+    <AppxGenerateProjectPriFile>true</AppxGenerateProjectPriFile>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <WebView2EnableCsWinRTProjection>false</WebView2EnableCsWinRTProjection>
   </PropertyGroup>
@@ -27,4 +27,9 @@
     <ProjectReference Include="..\Park.Library\Park.Library.csproj" />
     <ProjectReference Include="..\Park.Engine\Park.Engine.csproj" />
   </ItemGroup>
+  <Target Name="EnsurePriInPublish" AfterTargets="Publish">
+    <Copy SourceFiles="$(IntermediateOutputPath)$(AssemblyName).pri" DestinationFiles="$(PublishDir)resources.pri" SkipUnchangedFiles="true" Condition="Exists('$(IntermediateOutputPath)$(AssemblyName).pri')" />
+    <Copy SourceFiles="$(IntermediateOutputPath)resources.pri" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="Exists('$(IntermediateOutputPath)resources.pri')" />
+    <Copy SourceFiles="$(IntermediateOutputPath)$(AssemblyName).pri" DestinationFolder="$(PublishDir)" SkipUnchangedFiles="true" Condition="Exists('$(IntermediateOutputPath)$(AssemblyName).pri')" />
+  </Target>
 </Project>

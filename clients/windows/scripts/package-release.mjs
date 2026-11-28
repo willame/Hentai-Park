@@ -171,6 +171,17 @@ if (command === 'metadata') {
     }
     run('dotnet', publishArgs);
 
+    const priPath = join(publishDir, 'resources.pri');
+    if (!existsSync(priPath)) {
+      const candidatePri = join(publishDir, 'HentaiPark.pri');
+      if (existsSync(candidatePri)) {
+        cpSync(candidatePri, priPath);
+      }
+    }
+    if (!existsSync(priPath)) {
+      throw new Error(`构建失败：未找到核心资源索引文件 resources.pri (${priPath})`);
+    }
+
     const exePath = join(publishDir, 'HentaiPark.exe');
     if (!existsSync(exePath)) {
       throw new Error(`缺少发布可执行文件: ${exePath}`);

@@ -1,5 +1,6 @@
 name: Windows Release
 on:
+  workflow_dispatch:
   workflow_call:
 permissions:
   contents: read
@@ -15,9 +16,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        arch: [x64, arm64]
+        arch: [x64]
     runs-on: windows-latest
-    environment: release
     timeout-minutes: 35
     defaults:
       run:
