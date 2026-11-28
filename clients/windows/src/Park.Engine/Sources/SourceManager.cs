@@ -86,6 +86,9 @@ public sealed class SourceManager
             catch { cachedManifests = []; }
         }
 
+        if (cachedManifests["schema"]?.ToString() != "2")
+            cachedManifests = new JsonObject { ["schema"] = 2 };
+
         var runtimeHash = await _js.GetRuntimeHashAsync(ct).ConfigureAwait(false);
         using var indexDoc = JsonDocument.Parse(await File.ReadAllTextAsync(indexPath, ct).ConfigureAwait(false));
         var sourcesArr = indexDoc.RootElement.TryGetProperty("sources", out var sEl) && sEl.ValueKind == JsonValueKind.Array
@@ -664,6 +667,19 @@ public sealed class SourceManager
         if (indexEntry.TryGetProperty("i18n", out var i18nEl) && i18nEl.ValueKind == JsonValueKind.Object)
         {
             obj["i18n"] = JsonNode.Parse(i18nEl.GetRawText());
+        }
+
+        foreach (var field in new[] { "imageHeaders", "imageDecrypt" })
+        {
+            var block = Regex.Match(script, $@"\b{field}\s*:\s*\{{([^{{}}]*)\}}");
+            if (!block.Success) continue;
+
+            // Only copy complete string literals. Some sources compute headers in JavaScript.
+            const string pairPattern = """(?:^|,)\s*['"]?([\w-]+)['"]?\s*:\s*(?:'([^'\\]*)'|"([^"\\]*)")\s*(?=,|$)""";
+            var values = new JsonObject();
+            foreach (Match pair in Regex.Matches(block.Groups[1].Value, pairPattern))
+                values[pair.Groups[1].Value] = pair.Groups[2].Success ? pair.Groups[2].Value : pair.Groups[3].Value;
+            if (values.Count > 0) obj[field] = values;
         }
 
         return obj;

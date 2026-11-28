@@ -39,6 +39,7 @@ public sealed class MainWindow : Window
     private DateTimeOffset? _deactivatedSince;
     private bool _locked;
     private bool _allowClose;
+    private bool _closing;
 
     public MainWindow(WorkItem? standaloneWork = null)
     {
@@ -709,18 +710,23 @@ public sealed class MainWindow : Window
         if (_standaloneWork is not null || _allowClose) return;
 
         args.Cancel = true;
-        if (_shutdownOverlay is not null)
-            _shutdownOverlay.Visibility = Visibility.Visible;
+        if (_closing) return;
+        _closing = true;
 
-        var ok = await AppHost.Instance.Shutdown.ExitAsync();
-        if (ok)
+        // The dispatcher may itself be blocked during WebView or window teardown.
+        using var deadline = new System.Threading.Timer(_ => Environment.Exit(0), null,
+            TimeSpan.FromSeconds(3), System.Threading.Timeout.InfiniteTimeSpan);
+        try
         {
+            if (_shutdownOverlay is not null)
+                _shutdownOverlay.Visibility = Visibility.Visible;
+            await AppHost.Instance.Shutdown.ExitAsync();
             _allowClose = true;
             Close();
         }
-        else if (_shutdownOverlay is not null)
+        finally
         {
-            _shutdownOverlay.Visibility = Visibility.Collapsed;
+            Environment.Exit(0);
         }
     }
 }

@@ -97,13 +97,6 @@ public sealed class AppHost
                 await JsEngine.DisposeAsync();
                 Http.Dispose();
                 await Database.DisposeAsync();
-            },
-            resume: () =>
-            {
-                JsEngine.Resume();
-                Backups.Resume();
-                Downloads.ResumeAll();
-                return Task.CompletedTask;
             });
 
         _initialized = true;

@@ -148,8 +148,7 @@ public sealed class WebViewJsEngine : IAsyncDisposable
     public async Task SuspendAsync()
     {
         _suspended = true;
-        foreach (var rt in _pool.Values)
-            await rt.WaitPendingBridgeCallsAsync();
+        await Task.WhenAll(_pool.Values.Select(rt => rt.WaitPendingBridgeCallsAsync()));
     }
 
     public void Resume() => _suspended = false;
@@ -562,7 +561,14 @@ internal sealed class IsolatedSourceRuntime : IAsyncDisposable
         return null;
     }
 
-    public Task WaitPendingBridgeCallsAsync() => Task.WhenAll(_bridgeTasks.Keys);
+    public async Task WaitPendingBridgeCallsAsync()
+    {
+        try
+        {
+            await Task.WhenAll(_bridgeTasks.Keys).WaitAsync(TimeSpan.FromSeconds(1));
+        }
+        catch (TimeoutException) { /* A stalled request must not pin the runtime. */ }
+    }
 
     public async ValueTask DisposeAsync()
     {

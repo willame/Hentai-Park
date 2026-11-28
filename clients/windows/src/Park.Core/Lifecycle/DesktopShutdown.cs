@@ -70,63 +70,35 @@ public sealed class PendingDisposals
 }
 
 /// <summary>
-/// Four-stage desktop shutdown barrier aligned with lib/engine/desktop_shutdown.dart:
-/// Reversible before Flush completes; once committed, retries Stop until databases and runtimes close cleanly.
+/// Gives pending writes and runtime cleanup a bounded opportunity to finish before process exit.
 /// </summary>
 public sealed class DesktopShutdown(
     Func<Task> prepare,
     Func<Task> detach,
     Func<Task> flush,
-    Func<Task> stop,
-    Func<Task> resume)
+    Func<Task> stop)
 {
-    private bool _busy;
-    private bool _committed;
-
-    public bool Detached { get; private set; }
-    public bool Failed { get; private set; }
-    public event Action? StateChanged;
-
     public async Task<bool> ExitAsync()
     {
-        if (_busy) return false;
-        _busy = true;
-        Failed = false;
-        StateChanged?.Invoke();
-
         try
         {
-            if (!_committed)
-            {
-                await prepare().ConfigureAwait(false);
-                Detached = true;
-                StateChanged?.Invoke();
-                await detach().ConfigureAwait(false);
-                await PendingDisposals.Instance.DrainAsync().ConfigureAwait(false);
-                await flush().ConfigureAwait(false);
-                _committed = true;
-            }
-            await stop().ConfigureAwait(false);
-            return true;
+            await CleanUpAsync().WaitAsync(TimeSpan.FromMilliseconds(2500)).ConfigureAwait(false);
         }
         catch
         {
-            if (_committed)
-            {
-                Failed = true;
-            }
-            else
-            {
-                Detached = false;
-                StateChanged?.Invoke();
-                await resume().ConfigureAwait(false);
-            }
-            return false;
+            // A failed or stalled teardown must still allow the window to close.
         }
-        finally
-        {
-            _busy = false;
-            StateChanged?.Invoke();
-        }
+        return true;
+    }
+
+    private async Task CleanUpAsync()
+    {
+        // Return control to Closing before running teardown on the UI context.
+        await Task.Yield();
+        await prepare();
+        await detach();
+        await PendingDisposals.Instance.DrainAsync();
+        await flush();
+        await stop();
     }
 }
