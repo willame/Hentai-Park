@@ -57,6 +57,10 @@ bool isPublicMediaAddress(InternetAddress address) {
         !(bytes[0] == 0x20 && bytes[1] == 2);
   }
   final a = bytes[0], b = bytes[1];
+  // Accept the proxy fake-IP benchmark block (198.18.0.0/15).
+  if (a == 198 && (b == 18 || b == 19)) {
+    return true;
+  }
   return a != 0 &&
       a != 10 &&
       a != 127 &&
