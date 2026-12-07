@@ -27,3 +27,11 @@
   - 代码提交：`c06130a` 推送至权威 Fork 库 `willame/Hentai-Park`；
   - iOS 产物：`D:\fly\HentaiPark\ios\HentaiPark-0.15.4-85-ios-arm64-unsigned.ipa`；
   - 实机验证：用户在 6sp 覆盖安装后，短剧及“AI 黄果漫剧”端到端播放完全正常。
+
+---
+
+### 3. 站点插件架构盘点与目标站接入可行性评估（2026-11-28 / 2026-12-07 落盘）
+- **插件架构**：微内核与解析源解耦，客户端通过 `assets/runtime/park_runtime.js` 提供统一的网络/DOM/加密运行时，`assets/sources/*.js` 共计内置 **101 个独立站点插件**，覆盖短视频（7）、AI 漫剧/短剧（4）、成人视频（10）、JAV（11）、同人漫画（7）、动漫（5）、ASMR（7）、直播/录播（8）、小说（7）、插画 Booru（8）、以图搜番（6）、Galgame/网游（7）等 12 大类。
+- **目标站可行性评估结论**：
+  1. `https://ezvizpj.com/`（萤石云破解站）：**【极高 / 完全可行】**。典型 PHP + Vue/Bootstrap 站点，无 Cloudflare 强盾，详情页 `/videos/<id>/` 采用 `dplayer-hls.js`，实测带 `Referer: https://ezvizpj.com/` 可直接拉取 `op.orwebn.cn` 下标准 m3u8 播放列表与 AES-128 切片（`crypt.key` + `.ts`）。与 `jable.js` / `missav.js` 高度同构，后续若接入只需在 `assets/sources/` 新增约 80 行规则脚本（本轮暂不开发，待用户指示后再动）。
+  2. `https://c6a.mjzvlrihk.cc/`：**【暂不可行 / 落地页陷阱】**。实测为动态下发 Android APK / iOS 描述文件的推广落地页（内嵌 `LandingLiteSDK.min.js` 及 Base64 混淆 `landing-payload`），网页端无开放的内容列表与视频流 API，不适合直接作为网页解析源接入。
